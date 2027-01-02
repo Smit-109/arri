@@ -18,6 +18,7 @@ import {
 } from '@arrirpc/type-defs';
 
 import {
+    jsString,
     propertyAccessor,
     refFunctionName,
     type TemplateInput,
@@ -137,8 +138,10 @@ export function stringTemplate(
         return `return ${input.val};`;
     }
     input.needsSanitization.push(input.instancePath);
-    const mainTemplate = `${input.targetVal} += \`${input.outputPrefix ?? ''}\`;
-if (${input.val}.length < 42) {
+    const prefixCode = input.outputPrefix
+        ? `${input.targetVal} += ${jsString(input.outputPrefix)};\n`
+        : '';
+    const mainTemplate = `${prefixCode}if (${input.val}.length < 42) {
     let __result__ = "";
     let __last__ = -1;
     let __point__ = 255;
@@ -172,7 +175,7 @@ if (${input.val}.length < 42) {
         return `if (typeof ${input.val} === 'string') {
             ${mainTemplate}
         } else {
-            ${input.targetVal} += '${input.outputPrefix ?? ''}null';
+            ${input.targetVal} += ${jsString(`${input.outputPrefix ?? ''}null`)};
         }`;
     }
     return mainTemplate;
@@ -184,12 +187,14 @@ export function booleanTemplate(
     if (input.instancePath.length === 0) {
         return `return \`\${${input.val}}\`;`;
     }
-    const mainTemplate = `${input.targetVal} += \`${input.outputPrefix}\${${input.val}}\`;`;
+    const mainTemplate = input.outputPrefix
+        ? `${input.targetVal} += ${jsString(input.outputPrefix)} + ${input.val};`
+        : `${input.targetVal} += \`\${${input.val}}\`;`;
     if (input.schema.isNullable) {
         return `if (typeof ${input.val} === 'boolean') {
             ${mainTemplate}
         } else {
-            ${input.targetVal} += '${input.outputPrefix}null';
+            ${input.targetVal} += ${jsString(`${input.outputPrefix}null`)};
         }`;
     }
     return mainTemplate;
@@ -207,12 +212,12 @@ export function timestampTemplate(
         }
         return `return ${input.val}.toISOString();`;
     }
-    const mainTemplate = `${input.targetVal} += \`${input.outputPrefix}"\${${input.val}.toISOString()}"\`;`;
+    const mainTemplate = `${input.targetVal} += ${jsString(`${input.outputPrefix}"`)} + ${input.val}.toISOString() + '"';`;
     if (input.schema.isNullable) {
         return `if (typeof ${input.val} === 'object' && ${input.val} instanceof Date) {
             ${mainTemplate}
         } else {
-            ${input.targetVal} += '${input.outputPrefix}null';
+            ${input.targetVal} += ${jsString(`${input.outputPrefix}null`)};
         }`;
     }
     return mainTemplate;
@@ -224,7 +229,9 @@ export function numberTemplate(
     const isRoot = input.instancePath.length === 0;
     const output = isRoot
         ? `return \`\${${input.val}}\`;`
-        : `${input.targetVal} += \`${input.outputPrefix}\${${input.val}}\`;`;
+        : input.outputPrefix
+          ? `${input.targetVal} += ${jsString(input.outputPrefix)} + ${input.val};`
+          : `${input.targetVal} += \`\${${input.val}}\`;`;
     // NaN and Infinity can't be represented in JSON
     const { val } = input;
     const errorMessage = JSON.stringify(
@@ -238,7 +245,7 @@ export function numberTemplate(
         return `if (typeof ${input.val} === 'number') {
             ${mainTemplate}
         } else {
-            ${isRoot ? `return 'null';` : `${input.targetVal} += '${input.outputPrefix}null';`}
+            ${isRoot ? `return 'null';` : `${input.targetVal} += ${jsString(`${input.outputPrefix}null`)};`}
         }`;
     }
     return mainTemplate;
@@ -256,12 +263,12 @@ export function bigIntTemplate(
         }
         return `return ${input.val}.toString();`;
     }
-    const mainTemplate = `${input.targetVal} += \`${input.outputPrefix}"\${${input.val}.toString()}"\`;`;
+    const mainTemplate = `${input.targetVal} += ${jsString(`${input.outputPrefix}"`)} + ${input.val}.toString() + '"';`;
     if (input.schema.isNullable) {
         return `if (typeof ${input.val} === 'bigint') {
             ${mainTemplate}
         } else {
-            ${input.targetVal} += '${input.outputPrefix}null';
+            ${input.targetVal} += ${jsString(`${input.outputPrefix}null`)};
         }`;
     }
     return mainTemplate;
@@ -279,12 +286,14 @@ export function enumTemplate(
         }
         return `return ${input.val};`;
     }
-    const mainTemplate = `${input.targetVal} += \`${input.outputPrefix}"\${${input.val}}"\``;
+    const mainTemplate = input.outputPrefix
+        ? `${input.targetVal} += ${jsString(input.outputPrefix)} + JSON.stringify(${input.val});`
+        : `${input.targetVal} += JSON.stringify(${input.val});`;
     if (input.schema.isNullable) {
         return `if (typeof ${input.val} === 'string') {
             ${mainTemplate}
         } else {
-            ${input.targetVal} += '${input.outputPrefix}null';
+            ${input.targetVal} += ${jsString(`${input.outputPrefix}null`)};
         }`;
     }
     return mainTemplate;
@@ -296,7 +305,7 @@ export function objectTemplate(
     const templateParts: string[] = [`${input.targetVal} += '{';`];
     if (input.discriminatorKey && input.discriminatorValue) {
         templateParts.push(
-            `${input.targetVal} += \`"${input.discriminatorKey}":"${input.discriminatorValue}"\`;`,
+            `${input.targetVal} += ${jsString(`${JSON.stringify(input.discriminatorKey)}:${JSON.stringify(input.discriminatorValue)}`)};`,
         );
     }
     const propKeys = Object.keys(input.schema.properties);
@@ -310,18 +319,16 @@ export function objectTemplate(
         const propSchema = input.schema.properties[key];
         const includeComma =
             i !== 0 || (input.discriminatorKey && input.discriminatorValue);
-        // if (i !== 0 || (input.discriminatorKey && input.discriminatorValue)) {
-        //     templateParts.push(`${input.targetVal} += \`,"${key}":\``);
-        // } else {
-        //     templateParts.push(`${input.targetVal} += \`"${key}":\``);
-        // }
+        const serializedKey = JSON.stringify(key);
         const innerTemplate = template({
             schema: propSchema,
             val: propertyAccessor('___val___', key),
             targetVal: input.targetVal,
             instancePath: `${input.instancePath}/${key}`,
             schemaPath: `${input.schemaPath}/properties/${key}`,
-            outputPrefix: includeComma ? `,"${key}":` : `"${key}":`,
+            outputPrefix: includeComma
+                ? `,${serializedKey}:`
+                : `${serializedKey}:`,
             needsSanitization: input.needsSanitization,
             subFunctions: input.subFunctions,
             shouldCoerce: undefined,
@@ -339,6 +346,7 @@ export function objectTemplate(
             if (!optionalPropSchema) {
                 continue;
             }
+            const serializedKey = JSON.stringify(key);
             const innerVal = propertyAccessor('___val___', key);
             const innerTemplate = template({
                 schema: optionalPropSchema,
@@ -346,7 +354,7 @@ export function objectTemplate(
                 instancePath: `${input.instancePath}/${key}`,
                 val: innerVal,
                 targetVal: input.targetVal,
-                outputPrefix: `"${key}":`,
+                outputPrefix: `${serializedKey}:`,
                 needsSanitization: input.needsSanitization,
                 subFunctions: input.subFunctions,
                 shouldCoerce: undefined,
@@ -357,7 +365,7 @@ export function objectTemplate(
                 instancePath: `${input.instancePath}/${key}`,
                 val: innerVal,
                 targetVal: input.targetVal,
-                outputPrefix: `,"${key}":`,
+                outputPrefix: `,${serializedKey}:`,
                 needsSanitization: input.needsSanitization,
                 subFunctions: input.subFunctions,
                 shouldCoerce: undefined,
@@ -385,7 +393,7 @@ export function objectTemplate(
                 instancePath: `${input.instancePath}/${key}`,
                 val: innerVal,
                 targetVal: 'json',
-                outputPrefix: `,"${key}":`,
+                outputPrefix: `,${JSON.stringify(key)}:`,
                 needsSanitization: input.needsSanitization,
                 subFunctions: input.subFunctions,
                 shouldCoerce: undefined,
@@ -412,14 +420,14 @@ export function objectTemplate(
     }
     if (input.schema.isNullable) {
         return `if (typeof ${input.val} === 'object' && ${input.val} !== null) {
-            ${input.targetVal} += '${input.outputPrefix}';
+            ${input.outputPrefix ? `${input.targetVal} += ${jsString(input.outputPrefix)};` : ''}
             ${mainTemplate.split('___val___').join(input.val)}
         } else {
-            ${input.targetVal} += '${input.outputPrefix}null';
+            ${input.targetVal} += ${jsString(`${input.outputPrefix}null`)};
         }`;
     }
     return `
-    ${input.targetVal} += '${input.outputPrefix}';
+    ${input.outputPrefix ? `${input.targetVal} += ${jsString(input.outputPrefix)};` : ''}
     ${mainTemplate.split('___val___').join(input.val)}`;
 }
 
@@ -436,7 +444,7 @@ export function arrayTemplate(
 ): string {
     const itemVarName = uniqueVarName('item');
     const templateParts: string[] = [
-        `${input.targetVal} += '${input.outputPrefix}[';`,
+        `${input.targetVal} += ${jsString(`${input.outputPrefix}[`)};`,
     ];
     const innerTemplate = template({
         schema: input.schema.elements,
@@ -462,7 +470,7 @@ export function arrayTemplate(
         return `if (Array.isArray(${input.val})) {
             ${mainTemplate}
         } else {
-            ${input.targetVal} += '${input.outputPrefix}null';
+            ${input.targetVal} += ${jsString(`${input.outputPrefix}null`)};
         }`;
     }
     return mainTemplate;
@@ -474,7 +482,7 @@ export function recordTemplate(
     const keysVarName = uniqueVarName('keys');
     const templateParts: string[] = [
         `const ${keysVarName} = Object.keys(${input.val});`,
-        `${input.targetVal} += '${input.outputPrefix}{';`,
+        `${input.targetVal} += ${jsString(`${input.outputPrefix}{`)};`,
     ];
     const innerTemplate = template({
         schema: input.schema.values,
@@ -532,7 +540,7 @@ export function recordTemplate(
         return `if (typeof ${input.val} === 'object' && ${input.val} !== null) {
             ${mainTemplate}
         } else {
-            ${input.targetVal} += '${input.outputPrefix}null';
+            ${input.targetVal} += ${jsString(`${input.outputPrefix}null`)};
         }`;
     }
     return mainTemplate;
@@ -557,19 +565,19 @@ function unionTemplateExternallyTagged(
 ): string {
     function buildMain(inputName: string): string {
         const parts: string[] = [];
-        parts.push(`${input.targetVal} += '${input.outputPrefix}{';`);
+        parts.push(`${input.targetVal} += ${jsString(`${input.outputPrefix}{`)};`);
         const keys = Object.keys(input.schema.union);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i]!;
             const subSchema = input.schema.union[key]!;
             if (i > 0) {
-                parts.push(` else if (\`${key}\` in ${inputName}) {`);
+                parts.push(` else if (${jsString(key)} in ${inputName}) {`);
             } else {
-                parts.push(`if (\`${key}\` in ${inputName}) {`);
+                parts.push(`if (${jsString(key)} in ${inputName}) {`);
             }
 
             parts.push(`
-                ${input.targetVal} += \`"${key}":\`;
+                ${input.targetVal} += ${jsString(`${JSON.stringify(key)}:`)};
                 ${template({
                     val: propertyAccessor(inputName, key),
                     targetVal: input.targetVal,
@@ -603,7 +611,7 @@ function unionTemplateExternallyTagged(
         return `if (typeof ${input.val} === 'object' && ${input.val} !== null) {
             ${mainTemplate}
         } else {
-            ${input.targetVal} += '${input.outputPrefix}null';
+            ${input.targetVal} += ${jsString(`${input.outputPrefix}null`)};
         }`;
     }
     return mainTemplate;
@@ -615,9 +623,11 @@ function unionTemplateInternallyTagged(
 ): string {
     function buildMain(inputName: string): string {
         const parts: string[] = [];
-        parts.push(`${input.targetVal} += '${input.outputPrefix}';`);
+        if (input.outputPrefix) {
+            parts.push(`${input.targetVal} += ${jsString(input.outputPrefix)};`);
+        }
         const keys = Object.keys(input.schema.union);
-        parts.push(`switch (${inputName}[\`${tagKey}\`]) {`);
+        parts.push(`switch (${inputName}[${jsString(tagKey)}]) {`);
         for (const key of keys) {
             const subSchema = input.schema.union[key];
             if (!isSchemaFormProperties(subSchema)) {
@@ -625,7 +635,7 @@ function unionTemplateInternallyTagged(
                     `Error at ${input.schemaPath}/union/${key}: All union variants must be an object when tagKey is specified without a valueKey`,
                 );
             }
-            parts.push(`    case \`${key}\`: {`);
+            parts.push(`    case ${jsString(key)}: {`);
             parts.push(
                 template({
                     val: inputName,
@@ -645,7 +655,7 @@ function unionTemplateInternallyTagged(
             parts.push('}');
         }
         parts.push(`    default:
-            throw new Error(\`Error at ${input.instancePath}/${tagKey}: Expected one of [${keys.join(', ')}]\`);`);
+            throw new Error(${jsString(`Error at ${input.instancePath}/${tagKey}: Expected one of [${keys.join(', ')}]`)});`);
         parts.push(`}`);
         return parts.join('\n');
     }
@@ -666,7 +676,7 @@ function unionTemplateInternallyTagged(
         return `if (typeof ${input.val} === 'object' && ${input.val} !== null) {
             ${mainTemplate}
         } else {
-            ${input.targetVal} += '${input.outputPrefix}null';    
+            ${input.targetVal} += ${jsString(`${input.outputPrefix}null`)};    
         }`;
     }
     return mainTemplate;
@@ -679,19 +689,20 @@ function unionTemplateInternallyTaggedWithValueKey(
 ): string {
     function buildMain(inputName: string): string {
         const parts: string[] = [];
-        parts.push(`${input.targetVal} += '${input.outputPrefix}{';`);
+        parts.push(`${input.targetVal} += ${jsString(`${input.outputPrefix}{`)};`);
         const keys = Object.keys(input.schema.union);
-        parts.push(`switch (${inputName}[\`${tagKey}\`]) {`);
+        parts.push(`switch (${inputName}[${jsString(tagKey)}]) {`);
         for (const key of keys) {
             const subSchema = input.schema.union[key]!;
-            parts.push(`case \`${key}\`: {`);
-            parts.push(`    ${input.targetVal} += '"${tagKey}":"${key}",';`);
-            parts.push(`    ${input.targetVal} += '"${valueKey}":';`);
+            parts.push(`case ${jsString(key)}: {`);
+            parts.push(
+                `    ${input.targetVal} += ${jsString(`${JSON.stringify(tagKey)}:${JSON.stringify(key)},${JSON.stringify(valueKey)}:`)};`,
+            );
             parts.push(
                 template({
                     outputPrefix: '',
                     needsSanitization: input.needsSanitization,
-                    val: `${inputName}[\`${valueKey}\`]`,
+                    val: `${inputName}[${jsString(valueKey)}]`,
                     targetVal: input.targetVal,
                     schema: subSchema,
                     instancePath: `${input.instancePath}/${valueKey}`,
@@ -705,7 +716,7 @@ function unionTemplateInternallyTaggedWithValueKey(
         }
         parts.push('default:');
         parts.push(
-            `throw new Error('Error at ${input.instancePath}/${input.schema.tagKey}. Expected one of [${keys.join(', ')}]')`,
+            `throw new Error(${jsString(`Error at ${input.instancePath}/${input.schema.tagKey}. Expected one of [${keys.join(', ')}]`)})`,
         );
         parts.push('}');
         parts.push(`${input.targetVal} += '}';`);
@@ -729,7 +740,7 @@ function unionTemplateInternallyTaggedWithValueKey(
         return `if (typeof ${input.val} === 'object' && ${input.val} !== null) {
             ${mainTemplate}
         } else {
-            ${input.targetVal} += '${input.outputPrefix}null';    
+            ${input.targetVal} += ${jsString(`${input.outputPrefix}null`)};    
         }`;
     }
     return mainTemplate;
@@ -740,11 +751,11 @@ export function anyTemplate(
 ): string {
     if (input.outputPrefix) {
         const mainTemplate = `if (typeof ${input.val} !== 'undefined') {
-            ${input.targetVal} += '${input.outputPrefix}' + JSON.stringify(${input.val});
+            ${input.targetVal} += ${jsString(input.outputPrefix)} + JSON.stringify(${input.val});
         }`;
         if (input.schema.isNullable) {
             return `if (${input.val} === null) {
-                ${input.targetVal} += '${input.outputPrefix}null';
+                ${input.targetVal} += ${jsString(`${input.outputPrefix}null`)};
             } else {
                 ${mainTemplate}
             }`;
@@ -765,12 +776,11 @@ export function refTemplate(
     }
     if (input.schema.isNullable) {
         return `if (${input.val} === null) {
-            ${input.targetVal} += '${input.outputPrefix}null';
+            ${input.targetVal} += ${jsString(`${input.outputPrefix}null`)};
         } else {
-            ${input.targetVal} += '${input.outputPrefix}';
+            ${input.outputPrefix ? `${input.targetVal} += ${jsString(input.outputPrefix)};` : ''}
             ${fnName}(${input.val});
         }`;
     }
-    return `${input.targetVal} += '${input.outputPrefix}';
-    ${fnName}(${input.val});`;
+    return `${input.outputPrefix ? `${input.targetVal} += ${jsString(input.outputPrefix)};\n    ` : ''}${fnName}(${input.val});`;
 }

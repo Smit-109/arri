@@ -36,6 +36,7 @@ import {
     isAUnionSchema,
 } from '../schemas';
 import {
+    jsString,
     propertyAccessor,
     refFunctionName,
     type TemplateInput,
@@ -212,7 +213,7 @@ function objectTemplate(input: TemplateInput<AObjectSchema<any>>): string {
     });
     if (input.discriminatorKey && input.discriminatorValue) {
         // refs to a variant don't go through the union, so the tag can't be checked in the shared function
-        return `${propertyAccessor(input.val, input.discriminatorKey)} === "${input.discriminatorValue}" && ${mainTemplate}`;
+        return `${propertyAccessor(input.val, input.discriminatorKey)} === ${jsString(input.discriminatorValue)} && ${mainTemplate}`;
     }
     if (input.schema.isNullable) {
         return `((${mainTemplate}) || ${input.val} === null)`;
@@ -227,8 +228,11 @@ function objectBodyTemplate(input: TemplateInput<AObjectSchema<any>>): string {
         for (const key of Object.keys(input.schema.optionalProperties ?? {})) {
             allowedKeys.push(key);
         }
+        const discriminatorCheck = input.discriminatorKey
+            ? `${jsString(input.discriminatorKey)} === key || `
+            : '';
         parts.push(
-            `Object.keys(${input.val}).every((key) => "${input.discriminatorKey}" === key || ${JSON.stringify(allowedKeys)}.includes(key))`,
+            `Object.keys(${input.val}).every((key) => ${discriminatorCheck}${JSON.stringify(allowedKeys)}.includes(key))`,
         );
     }
     for (const key of Object.keys(input.schema.properties)) {
@@ -269,7 +273,7 @@ function enumTemplate(
     input: TemplateInput<AStringEnumSchema<string[]>>,
 ): string {
     const enumPart = input.schema.enum
-        .map((val) => `${input.val} === "${val}"`)
+        .map((val) => `${input.val} === ${jsString(val)}`)
         .join(' || ');
     if (input.schema.isNullable) {
         return `((typeof ${input.val} === 'string' && (${enumPart})) || ${input.val} === null)`;
@@ -342,7 +346,7 @@ function unionTemplateExternallyTagged(
                 subFunctions: input.subFunctions,
                 shouldCoerce: undefined,
             });
-            parts.push(`\`${key}\` in ${val} ? (${template}) : `);
+            parts.push(`${jsString(key)} in ${val} ? (${template}) : `);
         }
         return `typeof ${val} === 'object' && ${val} !== null && (${parts.join('')}false)`;
     });
@@ -400,11 +404,13 @@ function unionTemplateInternallyTaggedWithValueKey(
             const subSchema = input.schema.union[tagValue]!;
             if (i > 0) parts.push(' || ');
             parts.push('(');
-            parts.push(`${inputName}[\`${tagKey}\`] === \`${tagValue}\` && `);
+            parts.push(
+                `${inputName}[${jsString(tagKey)}] === ${jsString(tagValue)} && `,
+            );
             parts.push(
                 schemaTemplate({
                     schema: subSchema,
-                    val: `${inputName}[\`${valueKey}\`]`,
+                    val: `${inputName}[${jsString(valueKey)}]`,
                     targetVal: '',
                     instancePath: `${input.instancePath}/${valueKey}`,
                     schemaPath: `${input.schemaPath}/union/${tagValue}`,
@@ -414,7 +420,7 @@ function unionTemplateInternallyTaggedWithValueKey(
             );
             parts.push(')');
         }
-        return `typeof ${inputName} === 'object' && ${inputName} !== null && \`${tagKey}\` in ${inputName} && \`${valueKey}\` in ${inputName} && (${parts.join('')})`;
+        return `typeof ${inputName} === 'object' && ${inputName} !== null && ${jsString(tagKey)} in ${inputName} && ${jsString(valueKey)} in ${inputName} && (${parts.join('')})`;
     });
     if (input.schema.isNullable) {
         return `(${input.val} === null || (${mainTemplate}))`;

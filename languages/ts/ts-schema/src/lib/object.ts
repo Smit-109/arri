@@ -18,6 +18,7 @@ import {
     VALIDATOR_KEY,
 } from '../schemas';
 import { optional } from './modifiers';
+import { serializeString } from './string';
 
 /**
  * Create an object schema
@@ -458,7 +459,7 @@ export function serializeObject(
     const strParts: string[] = [];
     if (context.discriminatorKey && context.discriminatorValue) {
         strParts.push(
-            `"${context.discriminatorKey}":"${context.discriminatorValue}"`,
+            `${serializeString(context.discriminatorKey)}:${serializeString(context.discriminatorValue)}`,
         );
     }
     for (const key of Object.keys(schema.properties)) {
@@ -466,7 +467,7 @@ export function serializeObject(
         const val = input[key];
         if (typeof val !== 'undefined') {
             strParts.push(
-                `"${key}":${prop[VALIDATOR_KEY].serialize(val, {
+                `${serializeString(key)}:${prop[VALIDATOR_KEY].serialize(val, {
                     instancePath: `${context.instancePath}/${key}`,
                     schemaPath: `${context.schemaPath}/properties/${key}`,
                     errors: context.errors,
@@ -483,14 +484,17 @@ export function serializeObject(
             const val = input[key];
             if (typeof val !== 'undefined') {
                 strParts.push(
-                    `"${key}":${prop[VALIDATOR_KEY].serialize(val, {
-                        instancePath: `${context.instancePath}/${key}`,
-                        schemaPath: `${context.schemaPath}/optionalProperties/${key}`,
-                        errors: context.errors,
-                        depth: context.depth + 1,
-                        maxDepth: context.maxDepth,
-                        exitOnFirstError: context.exitOnFirstError,
-                    })}`,
+                    `${serializeString(key)}:${prop[VALIDATOR_KEY].serialize(
+                        val,
+                        {
+                            instancePath: `${context.instancePath}/${key}`,
+                            schemaPath: `${context.schemaPath}/optionalProperties/${key}`,
+                            errors: context.errors,
+                            depth: context.depth + 1,
+                            maxDepth: context.maxDepth,
+                            exitOnFirstError: context.exitOnFirstError,
+                        },
+                    )}`,
                 );
             }
         }

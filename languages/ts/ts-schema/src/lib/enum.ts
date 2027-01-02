@@ -9,6 +9,7 @@ import {
     ValidationContext,
     VALIDATOR_KEY,
 } from '../schemas';
+import { serializeString } from './string';
 
 export const stringEnum = enumerator;
 
@@ -103,7 +104,7 @@ export function enumerator<TKeys extends string, TValues extends TKeys[]>(
             if (context.instancePath.length === 0) {
                 return input;
             }
-            return `"${input}"`;
+            return serializeString(input);
         },
     };
     const result: AStringEnumSchemaWithAdapters<TValues> = {

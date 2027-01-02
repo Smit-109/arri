@@ -1742,6 +1742,218 @@ export const validationTestSuites: Record<
             },
         ],
     },
+    'objects with special character keys': {
+        schema: a.object({
+            'double"quote': a.string(),
+            'back`tick': a.number(),
+            'new\nline': a.boolean(),
+            "single'quote": a.optional(a.string()),
+            'template${(() => { throw new Error("evaluated"); })()}':
+                a.optional(a.number()),
+            'back\\slash': a.optional(a.string()),
+            'unicode_🔑_é': a.optional(a.boolean()),
+        }),
+        goodInputs: [
+            {
+                'double"quote': 'ok',
+                'back`tick': 1,
+                'new\nline': true,
+            },
+            {
+                'double"quote': 'ok',
+                'back`tick': 2,
+                'new\nline': false,
+                "single'quote": 'v1',
+                'template${(() => { throw new Error("evaluated"); })()}': 42,
+                'back\\slash': 'c:\\dir\\file',
+                'unicode_🔑_é': true,
+            },
+        ],
+        badInputs: [
+            {
+                'double"quote': 123,
+                'back`tick': 1,
+                'new\nline': true,
+            },
+            {
+                'double"quote': 'ok',
+                'back`tick': 'not-a-number',
+                'new\nline': true,
+            },
+            {
+                'double"quote': 'ok',
+                'back`tick': 1,
+                'new\nline': true,
+                "single'quote": 999,
+            },
+        ],
+    },
+    'external union with special character variant names': {
+        schema: a.union({
+            'var"quote': a.object({ val: a.string() }),
+            'var`tick': a.object({ val: a.number() }),
+            'var\nnewline': a.object({ val: a.boolean() }),
+            "var'single": a.string(),
+            'var${(() => { throw new Error("evaluated"); })()}': a.number(),
+            'var\\slash': a.string(),
+            'var_🔑_é': a.boolean(),
+        }),
+        goodInputs: [
+            { 'var"quote': { val: 'hello' } },
+            { 'var`tick': { val: 10 } },
+            { 'var\nnewline': { val: true } },
+            { "var'single": 'ok' },
+            { 'var${(() => { throw new Error("evaluated"); })()}': 7 },
+            { 'var\\slash': 'path\\to\\file' },
+            { 'var_🔑_é': false },
+        ],
+        badInputs: [
+            { unknown: 'nope' },
+            { 'var"quote': { val: 123 } },
+            { 'var${(() => { throw new Error("evaluated"); })()}': 'bad' },
+        ],
+    },
+    'internal union with special character tagKey and variants': {
+        schema: a.discriminator(
+            'tag"\'`\\\n${(() => { throw new Error("evaluated"); })()}_🔑',
+            {
+                'tag"quote': a.object({ val: a.string() }),
+                'tag`tick': a.object({ val: a.number() }),
+                'tag\nnewline': a.object({ val: a.boolean() }),
+                "tag'single": a.object({ val: a.string() }),
+                'tag${(() => { throw new Error("evaluated"); })()}': a.object({
+                    val: a.number(),
+                }),
+                'tag\\slash': a.object({ val: a.string() }),
+                'tag_🔑_é': a.object({ val: a.boolean() }),
+            },
+        ),
+        goodInputs: [
+            {
+                'tag"\'`\\\n${(() => { throw new Error("evaluated"); })()}_🔑':
+                    'tag"quote',
+                val: 'a',
+            },
+            {
+                'tag"\'`\\\n${(() => { throw new Error("evaluated"); })()}_🔑':
+                    'tag`tick',
+                val: 1,
+            },
+            {
+                'tag"\'`\\\n${(() => { throw new Error("evaluated"); })()}_🔑':
+                    'tag\nnewline',
+                val: true,
+            },
+            {
+                'tag"\'`\\\n${(() => { throw new Error("evaluated"); })()}_🔑':
+                    "tag'single",
+                val: 'b',
+            },
+            {
+                'tag"\'`\\\n${(() => { throw new Error("evaluated"); })()}_🔑':
+                    'tag${(() => { throw new Error("evaluated"); })()}',
+                val: 2,
+            },
+            {
+                'tag"\'`\\\n${(() => { throw new Error("evaluated"); })()}_🔑':
+                    'tag\\slash',
+                val: 'c',
+            },
+            {
+                'tag"\'`\\\n${(() => { throw new Error("evaluated"); })()}_🔑':
+                    'tag_🔑_é',
+                val: false,
+            },
+        ],
+        badInputs: [
+            {
+                'tag"\'`\\\n${(() => { throw new Error("evaluated"); })()}_🔑':
+                    'UNKNOWN',
+                val: 'a',
+            },
+            {
+                'tag"\'`\\\n${(() => { throw new Error("evaluated"); })()}_🔑':
+                    'tag"quote',
+                val: 123,
+            },
+        ],
+    },
+    'adjacent union with special character tagKey and valueKey': {
+        schema: a.union(
+            {
+                'adj"quote': a.string(),
+                'adj`tick': a.number(),
+                'adj\nnewline': a.boolean(),
+                "adj'single": a.string(),
+                'adj${(() => { throw new Error("evaluated"); })()}': a.number(),
+                'adj\\slash': a.string(),
+                'adj_🔑_é': a.boolean(),
+            },
+            {
+                tagKey: "t'\"`\\\n${(() => { throw new Error(\"evaluated\"); })()}_🔑",
+                valueKey:
+                    "v'\"`\\\n${(() => { throw new Error(\"evaluated\"); })()}_🔑",
+            },
+        ),
+        goodInputs: [
+            {
+                "t'\"`\\\n${(() => { throw new Error(\"evaluated\"); })()}_🔑":
+                    'adj"quote',
+                "v'\"`\\\n${(() => { throw new Error(\"evaluated\"); })()}_🔑":
+                    'hello',
+            },
+            {
+                "t'\"`\\\n${(() => { throw new Error(\"evaluated\"); })()}_🔑":
+                    'adj`tick',
+                "v'\"`\\\n${(() => { throw new Error(\"evaluated\"); })()}_🔑":
+                    3,
+            },
+            {
+                "t'\"`\\\n${(() => { throw new Error(\"evaluated\"); })()}_🔑":
+                    'adj\nnewline',
+                "v'\"`\\\n${(() => { throw new Error(\"evaluated\"); })()}_🔑":
+                    true,
+            },
+            {
+                "t'\"`\\\n${(() => { throw new Error(\"evaluated\"); })()}_🔑":
+                    "adj'single",
+                "v'\"`\\\n${(() => { throw new Error(\"evaluated\"); })()}_🔑":
+                    'world',
+            },
+            {
+                "t'\"`\\\n${(() => { throw new Error(\"evaluated\"); })()}_🔑":
+                    'adj${(() => { throw new Error("evaluated"); })()}',
+                "v'\"`\\\n${(() => { throw new Error(\"evaluated\"); })()}_🔑":
+                    99,
+            },
+            {
+                "t'\"`\\\n${(() => { throw new Error(\"evaluated\"); })()}_🔑":
+                    'adj\\slash',
+                "v'\"`\\\n${(() => { throw new Error(\"evaluated\"); })()}_🔑":
+                    'x\\y',
+            },
+            {
+                "t'\"`\\\n${(() => { throw new Error(\"evaluated\"); })()}_🔑":
+                    'adj_🔑_é',
+                "v'\"`\\\n${(() => { throw new Error(\"evaluated\"); })()}_🔑":
+                    false,
+            },
+        ],
+        badInputs: [
+            {
+                "t'\"`\\\n${(() => { throw new Error(\"evaluated\"); })()}_🔑":
+                    'unknown',
+                "v'\"`\\\n${(() => { throw new Error(\"evaluated\"); })()}_🔑":
+                    'x',
+            },
+            {
+                "t'\"`\\\n${(() => { throw new Error(\"evaluated\"); })()}_🔑":
+                    "adj'single",
+                "v'\"`\\\n${(() => { throw new Error(\"evaluated\"); })()}_🔑":
+                    123,
+            },
+        ],
+    },
 };
 
 const ObjectSchema = a.object({

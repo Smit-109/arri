@@ -39,6 +39,7 @@ import {
     uint64Min,
 } from '../lib/numberConstants';
 import {
+    jsString,
     propertyAccessor,
     refFunctionName,
     type TemplateInput,
@@ -205,7 +206,7 @@ export function booleanTemplate(input: TemplateInput<SchemaFormType>): string {
         }
         templateParts.push(
             `else {
-                $fallback("${input.instancePath}", "${input.schemaPath}/type", "${errorMessage}");
+                $fallback(${jsString(input.instancePath)}, ${jsString(`${input.schemaPath}/type`)}, ${jsString(errorMessage)});
             }`,
         );
         return templateParts.join('\n');
@@ -224,14 +225,14 @@ export function booleanTemplate(input: TemplateInput<SchemaFormType>): string {
             }`);
         }
         templateParts.push(
-            `$fallback("${input.instancePath}", "${input.schemaPath}/type", "${errorMessage}");`,
+            `$fallback(${jsString(input.instancePath)}, ${jsString(`${input.schemaPath}/type`)}, ${jsString(errorMessage)});`,
         );
         templateParts.push('}');
     }
     const mainTemplate = `if (typeof ${input.val} === 'boolean') {
         ${input.targetVal} = ${input.val};
     } else {
-        $fallback("${input.instancePath}", "${input.schemaPath}/type", "${errorMessage}");
+        $fallback(${jsString(input.instancePath)}, ${jsString(`${input.schemaPath}/type`)}, ${jsString(errorMessage)});
     }`;
     if (input.schema.isNullable) {
         templateParts.push(`if (${input.val} === null) {
@@ -250,7 +251,7 @@ export function stringTemplate(input: TemplateInput<SchemaFormType>): string {
     const mainTemplate = `if (typeof ${input.val} === 'string') {
         ${input.targetVal} = ${input.val};
     } else {
-        $fallback("${input.instancePath}", "${input.schemaPath}/type", "${errorMessage}");
+        $fallback(${jsString(input.instancePath)}, ${jsString(`${input.schemaPath}/type`)}, ${jsString(errorMessage)});
     }`;
     if (input.schema.isNullable) {
         return `if (${input.val} === null) {
@@ -295,7 +296,7 @@ export function floatTemplate(input: TemplateInput<SchemaFormType>): string {
         }
         templateParts.push(
             `else { 
-                $fallback("${input.instancePath}", "${input.schemaPath}/type", \`Could not parse number from \${${input.val}}\`);
+                $fallback(${jsString(input.instancePath)}, ${jsString(`${input.schemaPath}/type`)}, \`Could not parse number from \${${input.val}}\`);
             }`,
         );
         templateParts.push('}');
@@ -304,7 +305,7 @@ export function floatTemplate(input: TemplateInput<SchemaFormType>): string {
     const mainTemplate = `if (Number.isFinite(${input.val})) {
         ${input.targetVal} = ${input.val};
     } else {
-        $fallback("${input.instancePath}", "${input.schemaPath}/type", "${errorMessage}");
+        $fallback(${jsString(input.instancePath)}, ${jsString(`${input.schemaPath}/type`)}, ${jsString(errorMessage)});
     }`;
     if (input.schema.isNullable) {
         templateParts.push(`${input.instancePath.length === 0 || input.shouldCoerce ? 'else ' : ''}if (${input.val} === null) {
@@ -340,7 +341,7 @@ export function intTemplate(
         }
         templateParts.push(
             `else {
-                $fallback("${input.instancePath}", "${input.schemaPath}", "Expected valid integer between ${min} and ${max}");
+                $fallback(${jsString(input.instancePath)}, ${jsString(input.schemaPath)}, "Expected valid integer between ${min} and ${max}");
             }`,
         );
         templateParts.push('}');
@@ -348,7 +349,7 @@ export function intTemplate(
     const mainTemplate = `if (typeof ${input.val} === 'number' && Number.isInteger(${input.val}) && ${input.val} >= ${min} && ${input.val} <= ${max}) {
             ${input.targetVal} = ${input.val};
         } else {
-            $fallback("${input.instancePath}", "${input.schemaPath}", "Expected valid integer between ${min} and ${max}");
+            $fallback(${jsString(input.instancePath)}, ${jsString(input.schemaPath)}, "Expected valid integer between ${min} and ${max}");
         }`;
     const prefix = shouldCoerce ? `else ` : '';
     if (input.schema.isNullable) {
@@ -377,10 +378,10 @@ export function bigIntTemplate(
         if (parsed >= ${min}n && parsed <= ${max}n) {
             ${targetVal} = parsed;
         } else {
-            $fallback("${instancePath}", "${schemaPath}", "Expected valid integer between ${min} and ${max}");
+            $fallback(${jsString(instancePath)}, ${jsString(schemaPath)}, "Expected valid integer between ${min} and ${max}");
         }
     } else {
-        $fallback("${instancePath}", "${schemaPath}", "Expected BigInt or integer string");
+        $fallback(${jsString(instancePath)}, ${jsString(schemaPath)}, "Expected BigInt or integer string");
     }`;
     if (!input.schema.isNullable) return template;
     const allowNullString = instancePath.length === 0 || input.shouldCoerce;
@@ -407,17 +408,17 @@ export function timestampTemplate(input: TemplateInput<SchemaFormType>) {
                             }`
                         : ''
                 } else {
-                    $fallback("${input.instancePath}", "${input.schemaPath}", "Unable to coerce date"); 
+                    $fallback(${jsString(input.instancePath)}, ${jsString(input.schemaPath)}, "Unable to coerce date"); 
                 }
             } catch (err) {
-                $fallback("${input.instancePath}", "${input.schemaPath}", "Unable to parse date"); 
+                $fallback(${jsString(input.instancePath)}, ${jsString(input.schemaPath)}, "Unable to parse date"); 
             }    
         } else if (typeof ${input.val} === 'number') {
             const parsedVal = new Date(${input.val});
             if (!Number.isNaN(parsedVal.getTime())) {
                 ${input.targetVal} = parsedVal;
             } else {
-                $fallback("${input.instancePath}", "${input.schemaPath}", "Unable to parse date");  
+                $fallback(${jsString(input.instancePath)}, ${jsString(input.schemaPath)}, "Unable to parse date");  
             }
         } else if (typeof ${input.val} === 'object' && ${input.val} instanceof Date && !Number.isNaN(${input.val}.getTime())) {
             ${input.targetVal} = ${input.val};
@@ -428,7 +429,7 @@ export function timestampTemplate(input: TemplateInput<SchemaFormType>) {
                 }`
                 : ''
         } else {
-                $fallback("${input.instancePath}", "${input.schemaPath}", "Unable to parse date");  
+                $fallback(${jsString(input.instancePath)}, ${jsString(input.schemaPath)}, "Unable to parse date");  
             }`;
     }
     const mainTemplate = `if (typeof ${input.val} === 'object' && ${input.val} instanceof Date && !Number.isNaN(${input.val}.getTime())) {
@@ -438,10 +439,10 @@ export function timestampTemplate(input: TemplateInput<SchemaFormType>) {
         if (!Number.isNaN(parsedVal.getTime())) {
             ${input.targetVal} = parsedVal;
         } else {
-            $fallback("${input.instancePath}", "${input.schemaPath}", "Invalid date string");
+            $fallback(${jsString(input.instancePath)}, ${jsString(input.schemaPath)}, "Invalid date string");
         }
     } else {
-        $fallback("${input.instancePath}", "${input.schemaPath}", "Expected instanceof Date or ISO Date string")
+        $fallback(${jsString(input.instancePath)}, ${jsString(input.schemaPath)}, "Expected instanceof Date or ISO Date string")
     }`;
     if (input.schema.isNullable) {
         templateParts.push(`if (${input.val} === null) {
@@ -457,7 +458,7 @@ export function timestampTemplate(input: TemplateInput<SchemaFormType>) {
 
 export function enumTemplate(input: TemplateInput<SchemaFormEnum>): string {
     const enumTemplate = input.schema.enum
-        .map((val) => `${input.val} === "${val}"`)
+        .map((val) => `${input.val} === ${jsString(val)}`)
         .join(' || ');
     const errorMessage = `Expected one of the following values: [${input.schema.enum.join(
         ', ',
@@ -475,10 +476,10 @@ export function enumTemplate(input: TemplateInput<SchemaFormEnum>): string {
     }
     templateParts.push(
         `else {
-            $fallback("${input.instancePath}", "${input.schemaPath}", "${errorMessage}"); 
+            $fallback(${jsString(input.instancePath)}, ${jsString(input.schemaPath)}, ${jsString(errorMessage)}); 
         }
     } else {
-        $fallback("${input.instancePath}", "${input.schemaPath}", "${errorMessage}");
+        $fallback(${jsString(input.instancePath)}, ${jsString(input.schemaPath)}, ${jsString(errorMessage)});
     }`,
     );
     const mainTemplate = templateParts.join('\n');
@@ -498,24 +499,27 @@ function objectTemplate(input: TemplateInput<SchemaFormProperties>): string {
     const parsingParts: string[] = [];
     if (input.discriminatorKey && input.discriminatorValue) {
         parsingParts.push(
-            `${propertyAccessor(innerTargetVal, input.discriminatorKey)} = "${input.discriminatorValue}";`,
+            `${propertyAccessor(innerTargetVal, input.discriminatorKey)} = ${jsString(input.discriminatorValue)};`,
         );
     }
     if (input.schema.isStrict) {
         const keyVal = `_${depthStr}_keys`;
         const optionalKeyVal = `_${depthStr}_optionalKeys`;
         const keys = Object.keys(input.schema.properties)
-            .map((key) => `"${key}"`)
+            .map((key) => jsString(key))
             .join(',');
         const optionalKeys = Object.keys(input.schema.optionalProperties ?? {})
-            .map((key) => `"${key}"`)
+            .map((key) => jsString(key))
             .join(',');
+        const discriminatorCheck = input.discriminatorKey
+            ? ` && _key !== ${jsString(input.discriminatorKey)}`
+            : '';
         parsingParts.push(
             `const ${keyVal} = [${keys}];
             const ${optionalKeyVal} = [${optionalKeys}];
             for (let _key of Object.keys(${input.val})) {
-                if(!${keyVal}.includes(_key) && !${optionalKeyVal}.includes(_key) && _key !== "${input.discriminatorKey ?? ''}") {
-                    $fallback("${input.instancePath}", "${input.schemaPath}/strict", \`The following key is now allowed by the schema "\${_key}".\`);
+                if(!${keyVal}.includes(_key) && !${optionalKeyVal}.includes(_key)${discriminatorCheck}) {
+                    $fallback(${jsString(input.instancePath)}, ${jsString(`${input.schemaPath}/strict`)}, \`The following key is now allowed by the schema "\${_key}".\`);
                 }
             }
                 `,
@@ -561,9 +565,9 @@ function objectTemplate(input: TemplateInput<SchemaFormProperties>): string {
         ${parsingParts.join('\n')}
         ${input.targetVal} = ${innerTargetVal};
     } else {
-        $fallback("${input.instancePath}", "${
-            input.schemaPath
-        }", "Expected object");
+        $fallback(${jsString(input.instancePath)}, ${jsString(
+            input.schemaPath,
+        )}, "Expected object");
     }`;
     const fnName = refFunctionName('parse', input.schema.metadata?.id ?? '');
     if (fnName in input.subFunctions) {
@@ -618,7 +622,7 @@ export function arrayTemplate(
         }
         ${input.targetVal} = ${resultVar};
     } else {
-        $fallback("${input.instancePath}", "${input.schemaPath}", "Expected Array");
+        $fallback(${jsString(input.instancePath)}, ${jsString(input.schemaPath)}, "Expected Array");
     }`;
 
     if (input.schema.isNullable) {
@@ -655,9 +659,9 @@ export function unionTemplateExternallyTagged(
             const key = unionKeys[i]!;
             const variantSchema = input.schema.union[key]!;
             if (i > 0) {
-                parsingParts.push(`else if (\`${key}\` in ${inputName}) {`);
+                parsingParts.push(`else if (${jsString(key)} in ${inputName}) {`);
             } else {
-                parsingParts.push(`if (\`${key}\` in ${inputName}) {`);
+                parsingParts.push(`if (${jsString(key)} in ${inputName}) {`);
             }
             parsingParts.push(`${targetName} = {}`);
             const innerTemplate = schemaTemplate({
@@ -673,7 +677,7 @@ export function unionTemplateExternallyTagged(
             parsingParts.push('}');
         }
         parsingParts.push(`else {
-        $fallback("${input.instancePath}", "${input.schemaPath}/union", "no matching union variants");    
+        $fallback(${jsString(input.instancePath)}, ${jsString(`${input.schemaPath}/union`)}, "no matching union variants");    
     }`);
         return parsingParts.join('\n');
     }
@@ -723,7 +727,7 @@ export function unionTemplateInternallyTagged(
             subFunctions: input.subFunctions,
             shouldCoerce: input.shouldCoerce,
         });
-        switchParts.push(`case "${type}": {
+        switchParts.push(`case ${jsString(type)}: {
             ${template}
             break;
         }`);
@@ -731,20 +735,20 @@ export function unionTemplateInternallyTagged(
     let mainTemplate = `if (typeof ${input.val} === 'object' && ${
         input.val
     } !== null) {
-        switch(${input.val}[\`${tagKey}\`]) {
+        switch(${input.val}[${jsString(tagKey)}]) {
             ${switchParts.join('\n')}
             default:
-                $fallback("${input.instancePath}", "${
-                    input.schemaPath
-                }/union", "${input.instancePath}/${
-                    tagKey
-                } did not match one of the specified values");
+                $fallback(${jsString(input.instancePath)}, ${jsString(
+                    `${input.schemaPath}/union`,
+                )}, ${jsString(
+                    `${input.instancePath}/${tagKey} did not match one of the specified values`,
+                )});
                 break;
         }
     } else {
-        $fallback("${input.instancePath}", "${
-            input.schemaPath
-        }", "Expected Object.");
+        $fallback(${jsString(input.instancePath)}, ${jsString(
+            input.schemaPath,
+        )}, "Expected Object.");
     }`;
     const fnName = refFunctionName('parse', input.schema.metadata?.id ?? '');
     if (Object.keys(input.subFunctions).includes(fnName)) {
@@ -784,28 +788,28 @@ export function unionTemplateInternallyTaggedWithValueKey(
         const parsingParts: string[] = [];
         const unionKeys = Object.keys(input.schema.union);
         parsingParts.push(`${targetName} = {};`);
-        parsingParts.push(`switch (${inputName}[\`${tagKey}\`]) {`);
+        parsingParts.push(`switch (${inputName}[${jsString(tagKey)}]) {`);
         for (let i = 0; i < unionKeys.length; i++) {
             const key = unionKeys[i]!;
             const variantSchema = input.schema.union[key]!;
             const innerTemplate = schemaTemplate({
-                val: `${inputName}[\`${valueKey}\`]`,
-                targetVal: `${targetName}[\`${valueKey}\`]`,
+                val: `${inputName}[${jsString(valueKey)}]`,
+                targetVal: `${targetName}[${jsString(valueKey)}]`,
                 schema: variantSchema,
                 instancePath: `${input.instancePath}/${valueKey}`,
                 schemaPath: `${input.schemaPath}/union/${key}`,
                 subFunctions: input.subFunctions,
                 shouldCoerce: input.shouldCoerce,
             });
-            parsingParts.push(`        case \`${key}\`: {`);
-            parsingParts.push(`${targetName}[\`${tagKey}\`] = \`${key}\`;`);
+            parsingParts.push(`        case ${jsString(key)}: {`);
+            parsingParts.push(`${targetName}[${jsString(tagKey)}] = ${jsString(key)};`);
             parsingParts.push(innerTemplate);
             parsingParts.push('break;');
             parsingParts.push('}');
         }
         parsingParts.push(`
         default:
-            $fallback("${input.instancePath}", "${input.schemaPath}/union", "no matching union variants");  
+            $fallback(${jsString(input.instancePath)}, ${jsString(`${input.schemaPath}/union`)}, "no matching union variants");  
     }`);
         return parsingParts.join('\n');
     }
@@ -860,7 +864,7 @@ export function recordTemplate(input: TemplateInput<SchemaFormValues>): string {
         }
         ${input.targetVal} = ${resultVal};
     } else {
-        $fallback("${input.instancePath}", "${input.schemaPath}", "Expected object.");
+        $fallback(${jsString(input.instancePath)}, ${jsString(input.schemaPath)}, "Expected object.");
     }`;
     if (input.schema.isNullable) {
         return `if (${input.val} === null) {

@@ -35,3 +35,10 @@ export function validVarName(input: string) {
     const result = input.replace(/[^a-zA-Z0-9_$]/g, '_');
     return /^[0-9]/.test(result) ? `_${result}` : result;
 }
+
+/**
+ * Safely embed a string literal (e.g. an object key, union tag, or path) in generated JS code.
+ */
+export function jsString(value: string): string {
+    return JSON.stringify(value);
+}

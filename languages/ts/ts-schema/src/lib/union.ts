@@ -16,6 +16,7 @@ import {
     ValidationContext,
     VALIDATOR_KEY,
 } from '../schemas';
+import { serializeString } from './string';
 
 export interface AUnionSchemaOptions<
     TTagKey extends string | undefined = undefined,
@@ -438,14 +439,17 @@ function serializeExternallyTagged<T extends Record<string, any>>(
     for (const [key, value] of Object.entries(union)) {
         if (typeof input[key] === 'undefined') continue;
         strParts.push(
-            `"${key}":${value[VALIDATOR_KEY].serialize(input[key], {
-                instancePath: `${context.instancePath}/${key}`,
-                schemaPath: `${context.schemaPath}/union/${key}`,
-                errors: context.errors,
-                depth: context.depth + 1,
-                maxDepth: context.maxDepth,
-                exitOnFirstError: context.exitOnFirstError,
-            })}`,
+            `${serializeString(key)}:${value[VALIDATOR_KEY].serialize(
+                input[key],
+                {
+                    instancePath: `${context.instancePath}/${key}`,
+                    schemaPath: `${context.schemaPath}/union/${key}`,
+                    errors: context.errors,
+                    depth: context.depth + 1,
+                    maxDepth: context.maxDepth,
+                    exitOnFirstError: context.exitOnFirstError,
+                },
+            )}`,
         );
         break;
     }
@@ -491,7 +495,7 @@ function serializeInternallyTaggedWithValueKey<T extends Record<string, any>>(
         return undefined;
     }
     let result = '{';
-    result += `"${tagKey}":"${tagKeyValue}","${valueKey}":`;
+    result += `${serializeString(tagKey)}:${serializeString(tagKeyValue)},${serializeString(valueKey)}:`;
     const newContext: ValidationContext = {
         instancePath: `${context.instancePath}/${valueKey}`,
         schemaPath: `${context.schemaPath}/union/${tagKeyValue}`,
